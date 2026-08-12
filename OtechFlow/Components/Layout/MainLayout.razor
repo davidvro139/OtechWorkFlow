@@ -1,0 +1,29 @@
+@inherits LayoutComponentBase
+@inject CurrentUserService CurrentUser
+
+<div class="app-layout">
+    <aside class="sidebar">
+        <NavMenu />
+    </aside>
+
+    <div class="main-area">
+        <header class="topbar">
+            <div class="topbar-left text-muted small d-none d-md-block">
+                <i class="bi bi-geo-alt me-1"></i>OtechFlow
+            </div>
+            <div class="topbar-right ms-auto d-flex align-items-center gap-2">
+                <span class="text-muted small">@DateTime.Now.ToString("ddd, MMM d")</span>
+            </div>
+        </header>
+
+        <main class="content-area px-4 py-3">
+            @Body
+        </main>
+    </div>
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    An unhandled error has occurred.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">&#10005;</span>
+</div>

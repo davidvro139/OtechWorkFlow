@@ -1,0 +1,31 @@
+
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 18
+VisualStudioVersion = 18.5.11709.299 stable
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OtechFlow", "OtechFlow\OtechFlow.csproj", "{1CC6EADC-D942-2089-DAFC-0C0C6F98D634}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OtechFlow.E2ETests", "OtechFlow.E2ETests\OtechFlow.E2ETests.csproj", "{F2FFB0B1-2BE0-4609-9301-E68BF094F0EA}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{1CC6EADC-D942-2089-DAFC-0C0C6F98D634}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1CC6EADC-D942-2089-DAFC-0C0C6F98D634}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1CC6EADC-D942-2089-DAFC-0C0C6F98D634}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1CC6EADC-D942-2089-DAFC-0C0C6F98D634}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F2FFB0B1-2BE0-4609-9301-E68BF094F0EA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F2FFB0B1-2BE0-4609-9301-E68BF094F0EA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F2FFB0B1-2BE0-4609-9301-E68BF094F0EA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F2FFB0B1-2BE0-4609-9301-E68BF094F0EA}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {3CC58C94-436B-4825-8982-394354CFB395}
+	EndGlobalSection
+EndGlobal

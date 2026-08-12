@@ -1,0 +1,56 @@
+.login-wrapper {
+    min-height: 100vh;
+    background-color: #f4f6f9;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+}
+
+.login-card {
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 4px 24px rgba(0,0,0,.08);
+    padding: 2.5rem;
+    width: 100%;
+    max-width: 420px;
+}
+
+.login-brand {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.login-icon {
+    height: 64px;
+    width: auto;
+    flex-shrink: 0;
+}
+
+.login-name {
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: #0f172a;
+    line-height: 1;
+    letter-spacing: -.3px;
+}
+
+.login-name span {
+    color: #cc1010;
+}
+
+.demo-users {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    justify-content: center;
+}
+
+.demo-tag {
+    font-size: 0.75rem;
+    background-color: #fff0f0;
+    color: #cc1010;
+    padding: 0.2rem 0.6rem;
+    border-radius: 20px;
+}

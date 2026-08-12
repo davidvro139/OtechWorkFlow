@@ -1,0 +1,352 @@
+@page "/request/{Id:int}"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject RequestService RequestSvc
+@inject WorkflowService WorkflowSvc
+@inject CurrentUserService CurrentUser
+@inject NavigationManager Nav
+
+<PageTitle>Request Detail - OtechFlow</PageTitle>
+
+@if (loading)
+{
+    <div class="text-muted py-4">Loading...</div>
+}
+else if (request is null)
+{
+    <div class="alert alert-warning">Request not found.</div>
+}
+else
+{
+    <div class="d-flex align-items-start justify-content-between mb-4 flex-wrap gap-2">
+        <div>
+            <p class="text-muted small mb-0">@request.RequestNumber</p>
+            <h4 class="mb-0">@request.Title</h4>
+        </div>
+        <div class="d-flex gap-2 align-items-center">
+            <span class="badge fs-6 @StatusBadge(request.CurrentStatus)">@request.CurrentStatus</span>
+            <a href="javascript:history.back()" class="btn btn-sm btn-outline-secondary">&#8592; Back</a>
+        </div>
+    </div>
+
+    <!-- Info Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="info-card">
+                <div class="info-label">Type</div>
+                <div class="info-value">@request.RequestType.Name</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="info-card">
+                <div class="info-label">Department</div>
+                <div class="info-value">@request.Department.Name</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="info-card">
+                <div class="info-label">Priority</div>
+                <div class="info-value">
+                    <span class="badge @PriorityBadge(request.Priority)">@request.Priority</span>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="info-card">
+                <div class="info-label">Assigned To</div>
+                <div class="info-value">@(request.AssignedTo?.FullName ?? "Unassigned")</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="info-card">
+                <div class="info-label">Submitted By</div>
+                <div class="info-value">@request.SubmittedBy.FullName</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="info-card">
+                <div class="info-label">Submitted</div>
+                <div class="info-value">@request.CreatedAt.ToLocalTime().ToString("MM/dd/yyyy h:mm tt")</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="info-card">
+                <div class="info-label">Due Date</div>
+                <div class="info-value @(request.IsOverdue ? "text-danger" : "")">
+                    @(request.DueDate.HasValue ? request.DueDate.Value.ToLocalTime().ToString("MM/dd/yyyy") : "—")
+                    @if (request.IsOverdue) { <span> &#9888; Overdue</span> }
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="info-card">
+                <div class="info-label">Days Open</div>
+                <div class="info-value">@request.DaysOpen day@(request.DaysOpen == 1 ? "" : "s")</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Description -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-white fw-semibold">Description</div>
+        <div class="card-body">
+            <p class="mb-0" style="white-space:pre-wrap;">@request.Description</p>
+        </div>
+    </div>
+
+    <!-- Action Panel (approvers/managers/admins only) -->
+    @if (CurrentUser.IsApprover && availableActions.Count > 0)
+    {
+        <div class="card shadow-sm border-primary mb-4">
+            <div class="card-header bg-primary text-white fw-semibold">Take Action</div>
+            <div class="card-body">
+                <div class="alert alert-info d-flex gap-2 align-items-start small mb-3 py-2">
+                    <i class="bi bi-info-circle-fill flex-shrink-0 mt-1"></i>
+                    <div>
+                        Select an action and click <strong>Submit Action</strong>. A comment is <strong>required</strong> when rejecting or requesting more information — the requester needs to know why.
+                    </div>
+                </div>
+
+                @if (!string.IsNullOrEmpty(actionSuccess))
+                {
+                    <div class="alert alert-success py-2 small">@actionSuccess</div>
+                }
+                @if (!string.IsNullOrEmpty(actionError))
+                {
+                    <div class="alert alert-danger py-2 small">@actionError</div>
+                }
+
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Action</label>
+                        <select class="form-select" @bind="selectedAction">
+                            <option value="">-- Select action --</option>
+                            @foreach (var a in availableActions)
+                            {
+                                <option value="@a">@ActionLabel(a)</option>
+                            }
+                        </select>
+                    </div>
+
+                    @if (selectedAction == ActionTypes.Assigned)
+                    {
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Assign To</label>
+                            <select class="form-select" @bind="assignToUserId">
+                                <option value="0">-- Select person --</option>
+                                @foreach (var u in approvers)
+                                {
+                                    <option value="@u.Id">@u.FullName (@u.Role)</option>
+                                }
+                            </select>
+                        </div>
+                    }
+
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">
+                            Comments @(CommentRequired ? "(required)" : "(optional)")
+                        </label>
+                        <textarea class="form-control" rows="3" @bind="actionComments"
+                            placeholder="@CommentPlaceholder"></textarea>
+                    </div>
+
+                    <div class="col-12">
+                        <button class="btn btn-primary" @onclick="SubmitAction" disabled="@submitting">
+                            @(submitting ? "Saving..." : "Submit Action")
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+
+    <!-- Approval History -->
+    @if (request.ApprovalActions.Any())
+    {
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-white fw-semibold">Approval History</div>
+            <div class="card-body p-0">
+                <ul class="list-group list-group-flush">
+                    @foreach (var action in request.ApprovalActions.OrderByDescending(a => a.CreatedAt))
+                    {
+                        <li class="list-group-item">
+                            <div class="d-flex align-items-start gap-3">
+                                <span class="action-dot @ActionDotColor(action.ActionType)"></span>
+                                <div class="flex-grow-1">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <span class="fw-semibold small">@action.ActionType</span>
+                                        <span class="text-muted small">
+                                            @action.CreatedAt.ToLocalTime().ToString("MM/dd/yyyy h:mm tt")
+                                        </span>
+                                    </div>
+                                    <div class="text-muted small">by @action.ActionBy.FullName</div>
+                                    @if (!string.IsNullOrEmpty(action.Comments))
+                                    {
+                                        <div class="mt-1 small border-start border-2 ps-2 text-secondary">
+                                            @action.Comments
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            </div>
+        </div>
+    }
+
+    <!-- Comments -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-white fw-semibold">Comments</div>
+        @if (!request.Comments.Any(c => !c.IsInternal || CurrentUser.IsApprover))
+        {
+            <div class="card-body text-muted small">No comments yet.</div>
+        }
+        else
+        {
+            <ul class="list-group list-group-flush">
+                @foreach (var comment in request.Comments
+                    .Where(c => !c.IsInternal || CurrentUser.IsApprover)
+                    .OrderBy(c => c.CreatedAt))
+                {
+                    <li class="list-group-item">
+                        <div class="d-flex justify-content-between">
+                            <span class="fw-semibold small">@comment.User.FullName</span>
+                            <span class="text-muted small">
+                                @comment.CreatedAt.ToLocalTime().ToString("MM/dd/yyyy h:mm tt")
+                            </span>
+                        </div>
+                        @if (comment.IsInternal)
+                        {
+                            <span class="badge bg-secondary small mb-1">Internal</span>
+                        }
+                        <div class="small mt-1">@comment.CommentText</div>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private WorkflowRequest? request;
+    private List<string> availableActions = [];
+    private List<AppUser> approvers = [];
+    private bool loading = true;
+    private bool submitting;
+    private string selectedAction = "";
+    private string actionComments = "";
+    private int assignToUserId;
+    private string actionSuccess = "";
+    private string actionError = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadRequest();
+        if (CurrentUser.IsApprover)
+            approvers = await WorkflowSvc.GetApproversAsync();
+    }
+
+    private async Task LoadRequest()
+    {
+        request = await RequestSvc.GetRequestByIdAsync(Id);
+        if (request is not null)
+            availableActions = WorkflowService.GetAvailableActions(request.CurrentStatus, CurrentUser.Role);
+        loading = false;
+    }
+
+    private async Task SubmitAction()
+    {
+        if (string.IsNullOrEmpty(selectedAction))
+        {
+            actionError = "Please select an action.";
+            return;
+        }
+        if (CommentRequired && string.IsNullOrWhiteSpace(actionComments))
+        {
+            actionError = "A comment is required for this action.";
+            return;
+        }
+        if (selectedAction == ActionTypes.Assigned && assignToUserId == 0)
+        {
+            actionError = "Please select who to assign this request to.";
+            return;
+        }
+
+        submitting = true;
+        actionError = "";
+        actionSuccess = "";
+
+        var (success, message) = await WorkflowSvc.TakeActionAsync(
+            Id, selectedAction, CurrentUser.UserId!.Value, actionComments,
+            selectedAction == ActionTypes.Assigned ? assignToUserId : null);
+
+        if (success)
+        {
+            actionSuccess = message;
+            selectedAction = "";
+            actionComments = "";
+            assignToUserId = 0;
+            await LoadRequest();
+        }
+        else
+        {
+            actionError = message;
+        }
+
+        submitting = false;
+    }
+
+    private bool CommentRequired => selectedAction is ActionTypes.Rejected or ActionTypes.NeedsMoreInfo;
+
+    private string CommentPlaceholder => selectedAction switch
+    {
+        ActionTypes.Rejected     => "Explain why this request is being rejected...",
+        ActionTypes.NeedsMoreInfo => "Describe what additional information is needed...",
+        ActionTypes.Approved     => "Optional approval note...",
+        ActionTypes.Assigned     => "Optional note for the assignee...",
+        ActionTypes.Completed    => "Optional completion note...",
+        _                        => "Add a note..."
+    };
+
+    private static string ActionLabel(string action) => action switch
+    {
+        ActionTypes.Assigned     => "Assign to Someone",
+        ActionTypes.Approved     => "Approve",
+        ActionTypes.Rejected     => "Reject",
+        ActionTypes.NeedsMoreInfo => "Request More Information",
+        ActionTypes.Completed    => "Mark as Completed",
+        ActionTypes.Cancelled    => "Cancel Request",
+        _                        => action
+    };
+
+    private static string StatusBadge(string status) => status switch
+    {
+        RequestStatus.Submitted    => "bg-primary",
+        RequestStatus.UnderReview  => "bg-info text-dark",
+        RequestStatus.Approved     => "bg-success",
+        RequestStatus.Rejected     => "bg-danger",
+        RequestStatus.NeedsMoreInfo => "bg-warning text-dark",
+        RequestStatus.InProgress   => "bg-primary",
+        RequestStatus.Completed    => "bg-success",
+        RequestStatus.Cancelled    => "bg-secondary",
+        _                          => "bg-secondary"
+    };
+
+    private static string PriorityBadge(string priority) => priority switch
+    {
+        RequestPriority.Urgent => "bg-danger",
+        RequestPriority.High   => "bg-warning text-dark",
+        _                      => "bg-light text-dark border"
+    };
+
+    private static string ActionDotColor(string actionType) => actionType switch
+    {
+        ActionTypes.Approved or ActionTypes.Completed => "dot-green",
+        ActionTypes.Rejected                          => "dot-red",
+        ActionTypes.NeedsMoreInfo                     => "dot-yellow",
+        _                                             => "dot-blue"
+    };
+}

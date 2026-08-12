@@ -1,0 +1,168 @@
+@page "/submit-request"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject RequestService RequestSvc
+@inject CurrentUserService CurrentUser
+@inject NavigationManager Nav
+
+<PageTitle>Submit Request - OtechFlow</PageTitle>
+
+<div class="d-flex align-items-center mb-4">
+    <div>
+        <h4 class="mb-0">Submit a Request</h4>
+        <p class="text-muted small mb-0">Fill out the form below to submit a new request.</p>
+    </div>
+</div>
+
+@if (submitted)
+{
+    <div class="alert alert-success d-flex align-items-center gap-2">
+        <span>&#10003;</span>
+        <div>
+            Request <strong>@createdNumber</strong> submitted successfully.
+            <a href="/my-requests" class="alert-link ms-1">View your requests</a>
+        </div>
+    </div>
+}
+else
+{
+    <div class="alert alert-info d-flex gap-2 align-items-start small mb-3" style="max-width:720px;">
+        <i class="bi bi-info-circle-fill flex-shrink-0 mt-1"></i>
+        <div>
+            <strong>What happens after you submit?</strong> Your request is immediately visible to approvers in the Approval Queue. You can track its progress under <a href="/my-requests" class="alert-link">My Requests</a>. If an approver needs clarification, the status will change to <strong>Needs More Information</strong> — check back and add a comment with the details they requested.
+        </div>
+    </div>
+
+    <div class="card shadow-sm" style="max-width:720px;">
+        <div class="card-body p-4">
+            <EditForm Model="model" OnValidSubmit="HandleSubmit">
+                <DataAnnotationsValidator />
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Request Title <span class="text-danger">*</span></label>
+                    <InputText class="form-control" @bind-Value="model.Title" placeholder="Short descriptive title" />
+                    <ValidationMessage For="@(() => model.Title)" class="text-danger small" />
+                </div>
+
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Request Type <span class="text-danger">*</span></label>
+                        <InputSelect class="form-select" @bind-Value="model.RequestTypeId">
+                            <option value="0">-- Select type --</option>
+                            @foreach (var rt in requestTypes)
+                            {
+                                <option value="@rt.Id">@rt.Name</option>
+                            }
+                        </InputSelect>
+                        <ValidationMessage For="@(() => model.RequestTypeId)" class="text-danger small" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Department <span class="text-danger">*</span></label>
+                        <InputSelect class="form-select" @bind-Value="model.DepartmentId">
+                            <option value="0">-- Select department --</option>
+                            @foreach (var dept in departments)
+                            {
+                                <option value="@dept.Id">@dept.Name</option>
+                            }
+                        </InputSelect>
+                        <ValidationMessage For="@(() => model.DepartmentId)" class="text-danger small" />
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Priority</label>
+                    <InputSelect class="form-select" @bind-Value="model.Priority">
+                        @foreach (var p in RequestPriority.All)
+                        {
+                            <option value="@p">@p</option>
+                        }
+                    </InputSelect>
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label fw-semibold">Description <span class="text-danger">*</span></label>
+                    <InputTextArea class="form-control" @bind-Value="model.Description" rows="5"
+                        placeholder="Describe what you need, why it's needed, and any relevant details." />
+                    <ValidationMessage For="@(() => model.Description)" class="text-danger small" />
+                </div>
+
+                @if (!string.IsNullOrEmpty(errorMessage))
+                {
+                    <div class="alert alert-danger py-2 small">@errorMessage</div>
+                }
+
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-primary" disabled="@saving">
+                        @(saving ? "Submitting..." : "Submit Request")
+                    </button>
+                    <a href="/my-requests" class="btn btn-outline-secondary">Cancel</a>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@code {
+    private SubmitModel model = new();
+    private List<RequestType> requestTypes = [];
+    private List<Department> departments = [];
+    private bool saving;
+    private bool submitted;
+    private string createdNumber = "";
+    private string errorMessage = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        requestTypes = await RequestSvc.GetActiveRequestTypesAsync();
+        departments = await RequestSvc.GetActiveDepartmentsAsync();
+
+        if (CurrentUser.DepartmentId.HasValue)
+            model.DepartmentId = CurrentUser.DepartmentId.Value;
+    }
+
+    private async Task HandleSubmit()
+    {
+        if (model.RequestTypeId == 0 || model.DepartmentId == 0)
+        {
+            errorMessage = "Please select a request type and department.";
+            return;
+        }
+
+        if (CurrentUser.UserId is null)
+        {
+            errorMessage = "Session expired. Please sign in again.";
+            return;
+        }
+
+        saving = true;
+        errorMessage = "";
+
+        var request = new WorkflowRequest
+        {
+            Title = model.Title,
+            Description = model.Description,
+            RequestTypeId = model.RequestTypeId,
+            DepartmentId = model.DepartmentId,
+            Priority = model.Priority
+        };
+
+        var created = await RequestSvc.CreateRequestAsync(request, CurrentUser.UserId.Value);
+        createdNumber = created.RequestNumber;
+        submitted = true;
+        saving = false;
+    }
+
+    private class SubmitModel
+    {
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Title is required.")]
+        [System.ComponentModel.DataAnnotations.StringLength(150, ErrorMessage = "Title must be 150 characters or less.")]
+        public string Title { get; set; } = "";
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Description is required.")]
+        public string Description { get; set; } = "";
+
+        public int RequestTypeId { get; set; }
+        public int DepartmentId { get; set; }
+        public string Priority { get; set; } = RequestPriority.Normal;
+    }
+}

@@ -1,0 +1,453 @@
+@page "/help"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject CurrentUserService CurrentUser
+
+<PageTitle>Help - OtechFlow</PageTitle>
+
+<div class="d-flex align-items-start justify-content-between mb-4 flex-wrap gap-2">
+    <div>
+        <h4 class="mb-0">Help &amp; Documentation</h4>
+        <p class="text-muted small mb-0">Guides and reference for every role in OtechFlow.</p>
+    </div>
+</div>
+
+<!-- Tab nav -->
+<ul class="nav nav-tabs mb-4">
+    <li class="nav-item">
+        <button class="@TabCss("workflow")" @onclick="ShowWorkflow">
+            <i class="bi bi-diagram-3 me-1"></i>Workflow Overview
+        </button>
+    </li>
+    <li class="nav-item">
+        <button class="@TabCss("requester")" @onclick="ShowRequester">
+            <i class="bi bi-person me-1"></i>Requesters
+        </button>
+    </li>
+    <li class="nav-item">
+        <button class="@TabCss("approver")" @onclick="ShowApprover">
+            <i class="bi bi-check2-circle me-1"></i>Approvers
+        </button>
+    </li>
+    @if (CurrentUser.IsManager)
+    {
+        <li class="nav-item">
+            <button class="@TabCss("manager")" @onclick="ShowManager">
+                <i class="bi bi-bar-chart-line me-1"></i>Managers
+            </button>
+        </li>
+    }
+    @if (CurrentUser.IsAdmin)
+    {
+        <li class="nav-item">
+            <button class="@TabCss("admin")" @onclick="ShowAdmin">
+                <i class="bi bi-gear me-1"></i>Administrators
+            </button>
+        </li>
+    }
+    <li class="nav-item">
+        <button class="@TabCss("statuses")" @onclick="ShowStatuses">
+            <i class="bi bi-tag me-1"></i>Status Reference
+        </button>
+    </li>
+</ul>
+
+<!-- ── Workflow Overview ──────────────────────────────── -->
+@if (activeTab == "workflow")
+{
+    <div class="row g-4">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header bg-white fw-semibold">How a Request Moves Through the System</div>
+                <div class="card-body">
+                    <p class="text-muted small mb-3">Every request follows a lifecycle from submission to resolution. The steps below show the typical path.</p>
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-4">
+                        <span class="badge bg-primary fs-6">Submitted</span>
+                        <i class="bi bi-arrow-right text-muted"></i>
+                        <span class="badge bg-info text-dark fs-6">Under Review</span>
+                        <i class="bi bi-arrow-right text-muted"></i>
+                        <span class="badge bg-success fs-6">Approved</span>
+                        <i class="bi bi-arrow-right text-muted"></i>
+                        <span class="badge bg-success fs-6">Completed</span>
+                    </div>
+                    <p class="text-muted small mb-3">Requests can also branch based on approver decisions:</p>
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <div class="info-card h-100">
+                                <div class="info-label">Rejected</div>
+                                <div class="small text-muted mt-1">The approver has declined the request. A comment explaining the reason is required. The requester is notified via the status change.</div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="info-card h-100">
+                                <div class="info-label">Needs More Information</div>
+                                <div class="small text-muted mt-1">The approver needs clarification before deciding. The request returns to the requester, who should add a comment then contact the approver.</div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="info-card h-100">
+                                <div class="info-label">Assigned</div>
+                                <div class="small text-muted mt-1">The request has been routed to a specific approver or manager who will take ownership of the review.</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header bg-white fw-semibold">Roles at a Glance</div>
+                <div class="card-body p-0">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Role</th>
+                                <th>What they can do</th>
+                            </tr>
+                        </thead>
+                        <tbody class="small">
+                            <tr>
+                                <td><span class="badge bg-secondary">Requester</span></td>
+                                <td>Submit requests, track their own requests, add comments</td>
+                            </tr>
+                            <tr>
+                                <td><span class="badge bg-info text-dark">Approver</span></td>
+                                <td>Everything a Requester can do, plus review and act on requests in the Approval Queue</td>
+                            </tr>
+                            <tr>
+                                <td><span class="badge bg-warning text-dark">Dept Manager</span></td>
+                                <td>Everything an Approver can do, plus view all requests and access Analytics reports</td>
+                            </tr>
+                            <tr>
+                                <td><span class="badge bg-danger">Admin</span></td>
+                                <td>Full access including user management, departments, and request types</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- ── Requester Guide ────────────────────────────────── -->
+@if (activeTab == "requester")
+{
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white fw-semibold"><i class="bi bi-plus-circle me-2 text-primary"></i>Submitting a Request</div>
+                <div class="card-body small">
+                    <ol class="ps-3 mb-0">
+                        <li class="mb-2">Click <strong>Submit Request</strong> in the left sidebar.</li>
+                        <li class="mb-2">Enter a clear, descriptive <strong>title</strong> — this is the first thing approvers see.</li>
+                        <li class="mb-2">Choose the <strong>Request Type</strong> that best fits your need (e.g., IT Support, Facilities, HR).</li>
+                        <li class="mb-2">Select your <strong>Department</strong>. If your department is pre-filled, verify it is correct.</li>
+                        <li class="mb-2">Set a <strong>Priority</strong>. Use Urgent only for time-sensitive issues — it moves your request to the top of the queue.</li>
+                        <li class="mb-2">Write a detailed <strong>Description</strong>. Include what you need, why it's needed, any relevant dates, and who is affected.</li>
+                        <li>Click <strong>Submit Request</strong>. You'll receive a request number (e.g., REQ-0042) you can use to track your request.</li>
+                    </ol>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white fw-semibold"><i class="bi bi-list-ul me-2 text-primary"></i>Tracking Your Requests</div>
+                <div class="card-body small">
+                    <p>Go to <strong>My Requests</strong> in the sidebar to see all requests you have submitted.</p>
+                    <p>Each request shows its current status. Here's what each status means for you:</p>
+                    <ul class="ps-3 mb-2">
+                        <li class="mb-1"><span class="badge bg-primary">Submitted</span> — Received and waiting for an approver to pick it up.</li>
+                        <li class="mb-1"><span class="badge bg-info text-dark">Under Review</span> — An approver is actively reviewing it.</li>
+                        <li class="mb-1"><span class="badge bg-warning text-dark">Needs More Info</span> — <strong>Action required.</strong> Open the request, read the approver's comment, and add clarifying details as a comment.</li>
+                        <li class="mb-1"><span class="badge bg-success">Approved</span> — Your request was approved and will be acted on.</li>
+                        <li class="mb-1"><span class="badge bg-danger">Rejected</span> — Declined. Open the request to read the reason in the approval history.</li>
+                        <li><span class="badge bg-success">Completed</span> — Fully resolved.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header bg-white fw-semibold"><i class="bi bi-question-circle me-2 text-primary"></i>Common Questions</div>
+                <div class="card-body small">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <p class="fw-semibold mb-1">My request says "Needs More Information" — what do I do?</p>
+                            <p class="text-muted mb-0">Open the request and read the approver's comment in the Approval History section. Add a comment with the information they requested, then let the approver know you've responded.</p>
+                        </div>
+                        <div class="col-md-6">
+                            <p class="fw-semibold mb-1">Can I edit a request after submitting?</p>
+                            <p class="text-muted mb-0">Requests cannot be edited after submission to preserve the audit trail. If you need to correct something, add a comment to the request explaining the change, or submit a new request and note it in the description.</p>
+                        </div>
+                        <div class="col-md-6">
+                            <p class="fw-semibold mb-1">How do I set the right priority?</p>
+                            <p class="text-muted mb-0"><strong>Normal</strong> — standard turnaround. <strong>High</strong> — needed soon, has a real deadline. <strong>Urgent</strong> — time-critical, will impact operations if not addressed quickly. Reserve Urgent for genuine emergencies.</p>
+                        </div>
+                        <div class="col-md-6">
+                            <p class="fw-semibold mb-1">I don't see my department in the list.</p>
+                            <p class="text-muted mb-0">Contact your system administrator. Departments are managed by admins and may need to be added if your area is new to the system.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- ── Approver Guide ─────────────────────────────────── -->
+@if (activeTab == "approver")
+{
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white fw-semibold"><i class="bi bi-check2-circle me-2 text-primary"></i>Working the Approval Queue</div>
+                <div class="card-body small">
+                    <p>The <strong>Approval Queue</strong> shows all requests awaiting action. Requests are sorted by priority (Urgent first) then by age.</p>
+                    <ol class="ps-3 mb-0">
+                        <li class="mb-2">Click <strong>Review</strong> on any request to open the detail view.</li>
+                        <li class="mb-2">Read the title, description, and any existing approval history.</li>
+                        <li class="mb-2">Select an action from the <strong>Action</strong> dropdown in the Take Action panel.</li>
+                        <li class="mb-2">Add a comment if required (or for context — comments are always visible to the requester).</li>
+                        <li>Click <strong>Submit Action</strong>. The request status updates immediately.</li>
+                    </ol>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white fw-semibold"><i class="bi bi-lightning me-2 text-primary"></i>Available Actions</div>
+                <div class="card-body small">
+                    <table class="table table-sm mb-0">
+                        <thead class="table-light">
+                            <tr><th>Action</th><th>When to use</th><th>Comment</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><strong>Assign</strong></td>
+                                <td>Route to a specific person</td>
+                                <td>Optional</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Approve</strong></td>
+                                <td>Request meets requirements</td>
+                                <td>Optional</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Reject</strong></td>
+                                <td>Request cannot be fulfilled</td>
+                                <td><span class="badge bg-danger">Required</span></td>
+                            </tr>
+                            <tr>
+                                <td><strong>Request More Info</strong></td>
+                                <td>Need clarification first</td>
+                                <td><span class="badge bg-danger">Required</span></td>
+                            </tr>
+                            <tr>
+                                <td><strong>Mark Completed</strong></td>
+                                <td>Work is fully done</td>
+                                <td>Optional</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header bg-white fw-semibold"><i class="bi bi-question-circle me-2 text-primary"></i>Common Questions</div>
+                <div class="card-body small">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <p class="fw-semibold mb-1">Why is the comment field required for Reject and Request More Info?</p>
+                            <p class="text-muted mb-0">The requester needs to understand why their request was declined or what information is missing. Without a comment, they have no actionable next step.</p>
+                        </div>
+                        <div class="col-md-6">
+                            <p class="fw-semibold mb-1">What's the difference between Assign and Approve?</p>
+                            <p class="text-muted mb-0"><strong>Assign</strong> transfers ownership to another approver and moves the request to "Under Review" — no final decision is made yet. <strong>Approve</strong> is a final decision that moves the request forward to completion.</p>
+                        </div>
+                        <div class="col-md-6">
+                            <p class="fw-semibold mb-1">Can I see requests assigned to someone else?</p>
+                            <p class="text-muted mb-0">Admins see all requests in the queue. Approvers and managers see requests that are unassigned or assigned to them.</p>
+                        </div>
+                        <div class="col-md-6">
+                            <p class="fw-semibold mb-1">What does the overdue warning mean?</p>
+                            <p class="text-muted mb-0">Requests with a due date that has passed are highlighted in yellow and marked with a warning icon. These should be prioritized.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- ── Manager Guide ─────────────────────────────────── -->
+@if (activeTab == "manager")
+{
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white fw-semibold"><i class="bi bi-bar-chart-line me-2 text-primary"></i>Reports &amp; Analytics</div>
+                <div class="card-body small">
+                    <p>The <strong>Reports</strong> page provides a snapshot of request volume, resolution times, and department activity.</p>
+                    <ul class="ps-3 mb-0">
+                        <li class="mb-2"><strong>Volume by Status</strong> — See how requests are distributed across statuses to spot bottlenecks.</li>
+                        <li class="mb-2"><strong>By Department</strong> — Identify which departments are generating the most requests.</li>
+                        <li class="mb-2"><strong>Resolution Time</strong> — Monitor average days to resolve requests and flag outliers.</li>
+                        <li><strong>Export</strong> — Download report data as CSV for further analysis in Excel or other tools.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white fw-semibold"><i class="bi bi-folder2-open me-2 text-primary"></i>All Requests View</div>
+                <div class="card-body small">
+                    <p>Managers have access to <strong>All Requests</strong>, which shows every request in the system regardless of assignment.</p>
+                    <ul class="ps-3 mb-0">
+                        <li class="mb-2">Filter by <strong>Status</strong> or <strong>Department</strong> to focus on a specific subset.</li>
+                        <li class="mb-2">Click any request title to open the detail view.</li>
+                        <li>Use this view for oversight — you can act on requests from here the same as from the Approval Queue.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- ── Admin Guide ───────────────────────────────────── -->
+@if (activeTab == "admin")
+{
+    <div class="row g-4">
+        <div class="col-lg-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white fw-semibold"><i class="bi bi-people me-2 text-primary"></i>Managing Users</div>
+                <div class="card-body small">
+                    <p>Go to <strong>Administration &rarr; Users</strong> to add, edit, or deactivate user accounts.</p>
+                    <ul class="ps-3 mb-2">
+                        <li class="mb-1"><strong>Add User</strong> — Creates a new account with a temporary password. The user should change it on first login.</li>
+                        <li class="mb-1"><strong>Edit</strong> — Change a user's name, email, role, or department assignment.</li>
+                        <li><strong>Deactivate / Activate</strong> — Deactivated users cannot log in but their request history is preserved.</li>
+                    </ul>
+                    <div class="alert alert-warning py-2 small mb-0">
+                        <i class="bi bi-exclamation-triangle me-1"></i>
+                        Changing a user's role takes effect immediately on their next page load.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white fw-semibold"><i class="bi bi-building me-2 text-primary"></i>Managing Departments</div>
+                <div class="card-body small">
+                    <p>Go to <strong>Administration &rarr; Departments</strong> to manage the list of departments available when submitting requests.</p>
+                    <ul class="ps-3 mb-0">
+                        <li class="mb-1">Add new departments as organizational units change.</li>
+                        <li class="mb-1">Rename departments to keep labels current.</li>
+                        <li>Deactivate departments that no longer exist — this hides them from the submission form but preserves historical data.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white fw-semibold"><i class="bi bi-gear me-2 text-primary"></i>Managing Request Types</div>
+                <div class="card-body small">
+                    <p>Go to <strong>Administration &rarr; Request Types</strong> to manage the categories requesters can choose from when submitting.</p>
+                    <ul class="ps-3 mb-0">
+                        <li class="mb-1">Add new types as new service areas come online.</li>
+                        <li class="mb-1">Keep names clear and concise — requesters see these in a dropdown.</li>
+                        <li>Deactivate types that are no longer offered without losing historical request data.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- ── Status Reference ──────────────────────────────── -->
+@if (activeTab == "statuses")
+{
+    <div class="card shadow-sm">
+        <div class="card-header bg-white fw-semibold">Request Status Reference</div>
+        <div class="card-body p-0">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th style="width:160px">Status</th>
+                        <th>Meaning</th>
+                        <th>Who acts next</th>
+                    </tr>
+                </thead>
+                <tbody class="small">
+                    <tr>
+                        <td><span class="badge bg-secondary">Draft</span></td>
+                        <td>Saved but not yet submitted. Not visible to approvers.</td>
+                        <td>Requester</td>
+                    </tr>
+                    <tr>
+                        <td><span class="badge bg-primary">Submitted</span></td>
+                        <td>Submitted and waiting to be picked up by an approver.</td>
+                        <td>Approver / Manager</td>
+                    </tr>
+                    <tr>
+                        <td><span class="badge bg-info text-dark">Under Review</span></td>
+                        <td>An approver has been assigned and is actively reviewing the request.</td>
+                        <td>Approver / Manager</td>
+                    </tr>
+                    <tr>
+                        <td><span class="badge bg-warning text-dark">Needs More Info</span></td>
+                        <td>Approver requires additional information before making a decision.</td>
+                        <td>Requester (add a comment)</td>
+                    </tr>
+                    <tr>
+                        <td><span class="badge bg-success">Approved</span></td>
+                        <td>Request has been approved. Implementation or fulfillment is next.</td>
+                        <td>Assignee / Admin</td>
+                    </tr>
+                    <tr>
+                        <td><span class="badge bg-danger">Rejected</span></td>
+                        <td>Request was declined. See approval history for the reason.</td>
+                        <td>No further action (closed)</td>
+                    </tr>
+                    <tr>
+                        <td><span class="badge bg-primary">In Progress</span></td>
+                        <td>Approved request is actively being worked on.</td>
+                        <td>Assignee</td>
+                    </tr>
+                    <tr>
+                        <td><span class="badge bg-success">Completed</span></td>
+                        <td>Request has been fully resolved and closed.</td>
+                        <td>No further action (closed)</td>
+                    </tr>
+                    <tr>
+                        <td><span class="badge bg-secondary">Cancelled</span></td>
+                        <td>Request was withdrawn or cancelled before completion.</td>
+                        <td>No further action (closed)</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@code {
+    private string activeTab = "workflow";
+
+    private string TabCss(string tab) => activeTab == tab ? "nav-link active" : "nav-link";
+
+    private void ShowWorkflow()  => activeTab = "workflow";
+    private void ShowRequester() => activeTab = "requester";
+    private void ShowApprover()  => activeTab = "approver";
+    private void ShowManager()   => activeTab = "manager";
+    private void ShowAdmin()     => activeTab = "admin";
+    private void ShowStatuses()  => activeTab = "statuses";
+}

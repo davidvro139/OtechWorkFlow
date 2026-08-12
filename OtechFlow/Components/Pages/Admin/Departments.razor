@@ -1,0 +1,137 @@
+@page "/admin/departments"
+@attribute [Authorize(Roles = "Admin")]
+@rendermode InteractiveServer
+@inject AppDbContext Db
+
+<PageTitle>Departments - OtechFlow Admin</PageTitle>
+
+<div class="d-flex align-items-center justify-content-between mb-4">
+    <div>
+        <h4 class="mb-0">Departments</h4>
+        <p class="text-muted small mb-0">Manage college departments.</p>
+    </div>
+    <button class="btn btn-primary btn-sm" @onclick="ShowAddForm">+ Add Department</button>
+</div>
+
+@if (showForm)
+{
+    <div class="card shadow-sm mb-4 border-primary">
+        <div class="card-header bg-primary text-white fw-semibold">
+            @(editId == 0 ? "Add Department" : "Edit Department")
+        </div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold">Name <span class="text-danger">*</span></label>
+                    <input class="form-control" @bind="formName" placeholder="e.g. Financial Aid" />
+                </div>
+                <div class="col-md-3 d-flex align-items-end">
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="checkbox" @bind="formActive" id="deptActive" />
+                        <label class="form-check-label" for="deptActive">Active</label>
+                    </div>
+                </div>
+            </div>
+            @if (!string.IsNullOrEmpty(formError))
+            {
+                <div class="alert alert-danger py-2 small mt-3">@formError</div>
+            }
+            <div class="d-flex gap-2 mt-3">
+                <button class="btn btn-primary btn-sm" @onclick="SaveDepartment" disabled="@saving">
+                    @(saving ? "Saving..." : "Save")
+                </button>
+                <button class="btn btn-outline-secondary btn-sm" @onclick="CancelForm">Cancel</button>
+            </div>
+        </div>
+    </div>
+}
+
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Name</th>
+                    <th class="text-center">Status</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var d in departments)
+                {
+                    <tr>
+                        <td class="fw-semibold">@d.Name</td>
+                        <td class="text-center">
+                            <span class="badge @(d.IsActive ? "bg-success" : "bg-secondary")">
+                                @(d.IsActive ? "Active" : "Inactive")
+                            </span>
+                        </td>
+                        <td class="text-end">
+                            <button class="btn btn-sm btn-outline-secondary me-1" @onclick="() => EditDepartment(d)">Edit</button>
+                            <button class="btn btn-sm @(d.IsActive ? "btn-outline-warning" : "btn-outline-success")"
+                                    @onclick="() => ToggleActive(d)">
+                                @(d.IsActive ? "Deactivate" : "Activate")
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@code {
+    private List<Department> departments = [];
+    private bool showForm;
+    private bool saving;
+    private int editId;
+    private string formName = "";
+    private bool formActive = true;
+    private string formError = "";
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        departments = await Db.Departments.OrderBy(d => d.Name).ToListAsync();
+    }
+
+    private void ShowAddForm()
+    {
+        editId = 0; formName = ""; formActive = true; formError = ""; showForm = true;
+    }
+
+    private void EditDepartment(Department d)
+    {
+        editId = d.Id; formName = d.Name; formActive = d.IsActive; formError = ""; showForm = true;
+    }
+
+    private void CancelForm() { showForm = false; formError = ""; }
+
+    private async Task SaveDepartment()
+    {
+        if (string.IsNullOrWhiteSpace(formName)) { formError = "Name is required."; return; }
+
+        saving = true;
+        if (editId == 0)
+        {
+            Db.Departments.Add(new Department { Name = formName.Trim(), IsActive = formActive });
+        }
+        else
+        {
+            var dept = await Db.Departments.FindAsync(editId);
+            if (dept != null) { dept.Name = formName.Trim(); dept.IsActive = formActive; }
+        }
+        await Db.SaveChangesAsync();
+        showForm = false;
+        saving = false;
+        await LoadAsync();
+    }
+
+    private async Task ToggleActive(Department d)
+    {
+        d.IsActive = !d.IsActive;
+        await Db.SaveChangesAsync();
+        await LoadAsync();
+    }
+}

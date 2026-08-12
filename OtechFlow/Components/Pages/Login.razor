@@ -1,0 +1,55 @@
+@page "/login"
+@layout EmptyLayout
+@attribute [AllowAnonymous]
+
+<PageTitle>Sign In - OtechFlow</PageTitle>
+
+<div class="login-wrapper">
+    <div class="login-card">
+        <div class="login-brand mb-4">
+            <img src="brand-icon-simple.svg" alt="OtechFlow icon" class="login-icon" />
+            <div class="login-name">Otech<span>Flow</span></div>
+        </div>
+
+        <h5 class="mb-1">Welcome back</h5>
+        <p class="text-muted small mb-4">Sign in to your account to continue</p>
+
+        @if (ShowError)
+        {
+            <div class="alert alert-danger py-2 small">
+                Invalid email or password. Please try again.
+            </div>
+        }
+
+        <form method="post" action="/account/login">
+            <input type="hidden" name="returnUrl" value="@ReturnUrl" />
+
+            <div class="mb-3">
+                <label class="form-label small fw-semibold">Email address</label>
+                <input type="email" name="email" class="form-control" placeholder="you@otech.edu" required autofocus />
+            </div>
+
+            <div class="mb-4">
+                <label class="form-label small fw-semibold">Password</label>
+                <input type="password" name="password" class="form-control" placeholder="&#x2022;&#x2022;&#x2022;&#x2022;&#x2022;&#x2022;&#x2022;&#x2022;" required />
+            </div>
+
+            <button type="submit" class="btn btn-primary w-100">Sign In</button>
+        </form>
+
+        <hr class="my-4" />
+        <p class="text-muted small text-center mb-1">Demo accounts (password: <strong>OtechFlow1!</strong>)</p>
+        <div class="demo-users">
+            <span class="demo-tag">admin@otech.edu</span>
+            <span class="demo-tag">approver@otech.edu</span>
+            <span class="demo-tag">requester@otech.edu</span>
+        </div>
+    </div>
+</div>
+
+@code {
+    [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
+    [SupplyParameterFromQuery] private string? Error { get; set; }
+
+    private bool ShowError => Error == "1";
+}

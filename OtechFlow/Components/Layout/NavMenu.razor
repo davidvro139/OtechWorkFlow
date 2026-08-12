@@ -1,0 +1,107 @@
+@inject CurrentUserService CurrentUser
+
+<div class="sidebar-header">
+    <div class="sidebar-brand">
+        <img src="brand-icon-simple.svg" alt="OtechFlow" class="sidebar-logo-mark" />
+        <span class="brand-name">OtechFlow</span>
+    </div>
+</div>
+
+<nav class="sidebar-nav">
+
+    <div class="nav-group">
+        <span class="nav-group-label">Main</span>
+
+        <NavLink class="sidebar-link" href="/dashboard">
+            <i class="bi bi-speedometer2"></i>
+            <span>Dashboard</span>
+        </NavLink>
+
+        <NavLink class="sidebar-link" href="/submit-request">
+            <i class="bi bi-plus-circle"></i>
+            <span>Submit Request</span>
+        </NavLink>
+
+        <NavLink class="sidebar-link" href="/my-requests">
+            <i class="bi bi-list-ul"></i>
+            <span>My Requests</span>
+        </NavLink>
+    </div>
+
+    @if (CurrentUser.IsApprover)
+    {
+        <div class="nav-group">
+            <span class="nav-group-label">Workflow</span>
+
+            <NavLink class="sidebar-link" href="/approval-queue">
+                <i class="bi bi-check2-circle"></i>
+                <span>Approval Queue</span>
+            </NavLink>
+
+            @if (CurrentUser.IsManager)
+            {
+                <NavLink class="sidebar-link" href="/all-requests">
+                    <i class="bi bi-folder2-open"></i>
+                    <span>All Requests</span>
+                </NavLink>
+            }
+        </div>
+    }
+
+    @if (CurrentUser.IsManager)
+    {
+        <div class="nav-group">
+            <span class="nav-group-label">Analytics</span>
+
+            <NavLink class="sidebar-link" href="/reports">
+                <i class="bi bi-bar-chart-line"></i>
+                <span>Reports</span>
+            </NavLink>
+        </div>
+    }
+
+    @if (CurrentUser.IsAdmin)
+    {
+        <div class="nav-group">
+            <span class="nav-group-label">Administration</span>
+
+            <NavLink class="sidebar-link" href="/admin/request-types">
+                <i class="bi bi-gear"></i>
+                <span>Request Types</span>
+            </NavLink>
+
+            <NavLink class="sidebar-link" href="/admin/departments">
+                <i class="bi bi-building"></i>
+                <span>Departments</span>
+            </NavLink>
+
+            <NavLink class="sidebar-link" href="/admin/users">
+                <i class="bi bi-people"></i>
+                <span>Users</span>
+            </NavLink>
+        </div>
+    }
+
+    <div class="nav-group">
+        <span class="nav-group-label">Support</span>
+
+        <NavLink class="sidebar-link" href="/help">
+            <i class="bi bi-question-circle"></i>
+            <span>Help</span>
+        </NavLink>
+    </div>
+
+</nav>
+
+<div class="sidebar-footer">
+    <div class="user-card">
+        <div class="user-avatar">@(CurrentUser.UserName.Length > 0 ? CurrentUser.UserName[0].ToString().ToUpper() : "?")</div>
+        <div class="user-info">
+            <div class="user-name">@CurrentUser.UserName</div>
+            <div class="user-role">@CurrentUser.Role</div>
+        </div>
+        <a href="/account/logout" class="signout-btn" title="Sign out">
+            <i class="bi bi-box-arrow-right"></i>
+        </a>
+    </div>
+</div>

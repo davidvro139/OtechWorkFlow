@@ -1,0 +1,187 @@
+@page "/admin/request-types"
+@attribute [Authorize(Roles = "Admin")]
+@rendermode InteractiveServer
+@inject AppDbContext Db
+
+<PageTitle>Request Types - OtechFlow Admin</PageTitle>
+
+<div class="d-flex align-items-center justify-content-between mb-4">
+    <div>
+        <h4 class="mb-0">Request Types</h4>
+        <p class="text-muted small mb-0">Configure the categories of requests users can submit.</p>
+    </div>
+    <button class="btn btn-primary btn-sm" @onclick="ShowAddForm">+ Add Request Type</button>
+</div>
+
+@if (showForm)
+{
+    <div class="card shadow-sm mb-4 border-primary">
+        <div class="card-header bg-primary text-white fw-semibold">
+            @(editId == 0 ? "Add Request Type" : "Edit Request Type")
+        </div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold">Name <span class="text-danger">*</span></label>
+                    <input class="form-control" @bind="formName" placeholder="e.g. Software Access Request" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">Default Department</label>
+                    <select class="form-select" @bind="formDefaultDeptId">
+                        <option value="0">None</option>
+                        @foreach (var d in departments)
+                        {
+                            <option value="@d.Id">@d.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">Est. Days to Complete</label>
+                    <input type="number" class="form-control" @bind="formEstDays" min="1" max="90" />
+                </div>
+                <div class="col-12">
+                    <label class="form-label small fw-semibold">Description</label>
+                    <textarea class="form-control" rows="2" @bind="formDescription"
+                        placeholder="Brief description shown to requesters."></textarea>
+                </div>
+                <div class="col-12">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" @bind="formActive" id="rtActive" />
+                        <label class="form-check-label" for="rtActive">Active (visible to requesters)</label>
+                    </div>
+                </div>
+            </div>
+            @if (!string.IsNullOrEmpty(formError))
+            {
+                <div class="alert alert-danger py-2 small mt-3">@formError</div>
+            }
+            <div class="d-flex gap-2 mt-3">
+                <button class="btn btn-primary btn-sm" @onclick="Save" disabled="@saving">
+                    @(saving ? "Saving..." : "Save")
+                </button>
+                <button class="btn btn-outline-secondary btn-sm" @onclick="CancelForm">Cancel</button>
+            </div>
+        </div>
+    </div>
+}
+
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Name</th>
+                    <th>Description</th>
+                    <th>Default Dept</th>
+                    <th class="text-center">Est. Days</th>
+                    <th class="text-center">Status</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var rt in requestTypes)
+                {
+                    <tr>
+                        <td class="fw-semibold small">@rt.Name</td>
+                        <td class="small text-muted" style="max-width:260px;">@rt.Description</td>
+                        <td class="small text-muted">@(rt.DefaultDepartment?.Name ?? "—")</td>
+                        <td class="text-center small">@rt.EstimatedDaysToComplete</td>
+                        <td class="text-center">
+                            <span class="badge @(rt.IsActive ? "bg-success" : "bg-secondary")">
+                                @(rt.IsActive ? "Active" : "Inactive")
+                            </span>
+                        </td>
+                        <td class="text-end">
+                            <button class="btn btn-sm btn-outline-secondary me-1" @onclick="() => EditType(rt)">Edit</button>
+                            <button class="btn btn-sm @(rt.IsActive ? "btn-outline-warning" : "btn-outline-success")"
+                                    @onclick="() => ToggleActive(rt)">
+                                @(rt.IsActive ? "Deactivate" : "Activate")
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@code {
+    private List<RequestType> requestTypes = [];
+    private List<Department> departments = [];
+    private bool showForm;
+    private bool saving;
+    private int editId;
+    private string formName = "";
+    private string formDescription = "";
+    private int formDefaultDeptId;
+    private int formEstDays = 5;
+    private bool formActive = true;
+    private string formError = "";
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        requestTypes = await Db.RequestTypes
+            .Include(rt => rt.DefaultDepartment)
+            .OrderBy(rt => rt.Name)
+            .ToListAsync();
+        departments = await Db.Departments.Where(d => d.IsActive).OrderBy(d => d.Name).ToListAsync();
+    }
+
+    private void ShowAddForm()
+    {
+        editId = 0; formName = ""; formDescription = ""; formDefaultDeptId = 0;
+        formEstDays = 5; formActive = true; formError = ""; showForm = true;
+    }
+
+    private void EditType(RequestType rt)
+    {
+        editId = rt.Id; formName = rt.Name; formDescription = rt.Description;
+        formDefaultDeptId = rt.DefaultDepartmentId ?? 0; formEstDays = rt.EstimatedDaysToComplete;
+        formActive = rt.IsActive; formError = ""; showForm = true;
+    }
+
+    private void CancelForm() { showForm = false; formError = ""; }
+
+    private async Task Save()
+    {
+        if (string.IsNullOrWhiteSpace(formName)) { formError = "Name is required."; return; }
+
+        saving = true;
+        if (editId == 0)
+        {
+            Db.RequestTypes.Add(new RequestType
+            {
+                Name = formName.Trim(),
+                Description = formDescription.Trim(),
+                DefaultDepartmentId = formDefaultDeptId > 0 ? formDefaultDeptId : null,
+                EstimatedDaysToComplete = formEstDays,
+                IsActive = formActive
+            });
+        }
+        else
+        {
+            var rt = await Db.RequestTypes.FindAsync(editId);
+            if (rt != null)
+            {
+                rt.Name = formName.Trim();
+                rt.Description = formDescription.Trim();
+                rt.DefaultDepartmentId = formDefaultDeptId > 0 ? formDefaultDeptId : null;
+                rt.EstimatedDaysToComplete = formEstDays;
+                rt.IsActive = formActive;
+            }
+        }
+        await Db.SaveChangesAsync();
+        showForm = false;
+        saving = false;
+        await LoadAsync();
+    }
+
+    private async Task ToggleActive(RequestType rt)
+    {
+        rt.IsActive = !rt.IsActive;
+        await Db.SaveChangesAsync();
+        await LoadAsync();
+    }
+}

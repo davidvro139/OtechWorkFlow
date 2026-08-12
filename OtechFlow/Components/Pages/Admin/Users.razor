@@ -1,0 +1,223 @@
+@page "/admin/users"
+@attribute [Authorize(Roles = "Admin")]
+@rendermode InteractiveServer
+@inject AppDbContext Db
+
+<PageTitle>Users - OtechFlow Admin</PageTitle>
+
+<div class="d-flex align-items-center justify-content-between mb-4">
+    <div>
+        <h4 class="mb-0">Users</h4>
+        <p class="text-muted small mb-0">Manage user accounts and role assignments.</p>
+    </div>
+    <button class="btn btn-primary btn-sm" @onclick="ShowAddForm">+ Add User</button>
+</div>
+
+@if (showForm)
+{
+    <div class="card shadow-sm mb-4 border-primary">
+        <div class="card-header bg-primary text-white fw-semibold">
+            @(editId == 0 ? "Add User" : "Edit User")
+        </div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">First Name <span class="text-danger">*</span></label>
+                    <input class="form-control" @bind="formFirst" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">Last Name <span class="text-danger">*</span></label>
+                    <input class="form-control" @bind="formLast" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold">Email <span class="text-danger">*</span></label>
+                    <input type="email" class="form-control" @bind="formEmail" placeholder="user@otech.edu" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Role <span class="text-danger">*</span></label>
+                    <select class="form-select" @bind="formRole">
+                        <option value="">-- Select role --</option>
+                        <option value="@UserRoles.Requester">Requester</option>
+                        <option value="@UserRoles.Approver">Approver</option>
+                        <option value="@UserRoles.DepartmentManager">Department Manager</option>
+                        <option value="@UserRoles.Admin">Admin</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Department</label>
+                    <select class="form-select" @bind="formDeptId">
+                        <option value="0">None</option>
+                        @foreach (var d in departments)
+                        {
+                            <option value="@d.Id">@d.Name</option>
+                        }
+                    </select>
+                </div>
+                @if (editId == 0)
+                {
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Password <span class="text-danger">*</span></label>
+                        <input type="password" class="form-control" @bind="formPassword" placeholder="Temporary password" />
+                    </div>
+                }
+                <div class="col-12">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" @bind="formActive" id="userActive" />
+                        <label class="form-check-label" for="userActive">Active</label>
+                    </div>
+                </div>
+            </div>
+            @if (!string.IsNullOrEmpty(formError))
+            {
+                <div class="alert alert-danger py-2 small mt-3">@formError</div>
+            }
+            <div class="d-flex gap-2 mt-3">
+                <button class="btn btn-primary btn-sm" @onclick="Save" disabled="@saving">
+                    @(saving ? "Saving..." : "Save")
+                </button>
+                <button class="btn btn-outline-secondary btn-sm" @onclick="CancelForm">Cancel</button>
+            </div>
+        </div>
+    </div>
+}
+
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Role</th>
+                    <th>Department</th>
+                    <th class="text-center">Status</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var u in users)
+                {
+                    <tr>
+                        <td class="fw-semibold small">@u.FullName</td>
+                        <td class="small text-muted">@u.Email</td>
+                        <td>
+                            <span class="badge @RoleBadge(u.Role)">@u.Role</span>
+                        </td>
+                        <td class="small text-muted">@(u.Department?.Name ?? "—")</td>
+                        <td class="text-center">
+                            <span class="badge @(u.IsActive ? "bg-success" : "bg-secondary")">
+                                @(u.IsActive ? "Active" : "Inactive")
+                            </span>
+                        </td>
+                        <td class="text-end">
+                            <button class="btn btn-sm btn-outline-secondary me-1" @onclick="() => EditUser(u)">Edit</button>
+                            <button class="btn btn-sm @(u.IsActive ? "btn-outline-warning" : "btn-outline-success")"
+                                    @onclick="() => ToggleActive(u)">
+                                @(u.IsActive ? "Deactivate" : "Activate")
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@code {
+    private List<AppUser> users = [];
+    private List<Department> departments = [];
+    private bool showForm;
+    private bool saving;
+    private int editId;
+    private string formFirst = "", formLast = "", formEmail = "", formRole = "", formPassword = "";
+    private int formDeptId;
+    private bool formActive = true;
+    private string formError = "";
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        users = await Db.Users
+            .Include(u => u.Department)
+            .OrderBy(u => u.LastName).ThenBy(u => u.FirstName)
+            .ToListAsync();
+        departments = await Db.Departments.Where(d => d.IsActive).OrderBy(d => d.Name).ToListAsync();
+    }
+
+    private void ShowAddForm()
+    {
+        editId = 0; formFirst = ""; formLast = ""; formEmail = ""; formRole = "";
+        formPassword = ""; formDeptId = 0; formActive = true; formError = ""; showForm = true;
+    }
+
+    private void EditUser(AppUser u)
+    {
+        editId = u.Id; formFirst = u.FirstName; formLast = u.LastName; formEmail = u.Email;
+        formRole = u.Role; formDeptId = u.DepartmentId ?? 0; formActive = u.IsActive;
+        formPassword = ""; formError = ""; showForm = true;
+    }
+
+    private void CancelForm() { showForm = false; formError = ""; }
+
+    private async Task Save()
+    {
+        if (string.IsNullOrWhiteSpace(formFirst) || string.IsNullOrWhiteSpace(formLast))
+            { formError = "First and last name are required."; return; }
+        if (string.IsNullOrWhiteSpace(formEmail))
+            { formError = "Email is required."; return; }
+        if (string.IsNullOrWhiteSpace(formRole))
+            { formError = "Role is required."; return; }
+        if (editId == 0 && string.IsNullOrWhiteSpace(formPassword))
+            { formError = "Password is required for new users."; return; }
+
+        saving = true;
+
+        if (editId == 0)
+        {
+            Db.Users.Add(new AppUser
+            {
+                FirstName    = formFirst.Trim(),
+                LastName     = formLast.Trim(),
+                Email        = formEmail.Trim().ToLowerInvariant(),
+                Role         = formRole,
+                DepartmentId = formDeptId > 0 ? formDeptId : null,
+                IsActive     = formActive,
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword(formPassword)
+            });
+        }
+        else
+        {
+            var user = await Db.Users.FindAsync(editId);
+            if (user != null)
+            {
+                user.FirstName    = formFirst.Trim();
+                user.LastName     = formLast.Trim();
+                user.Email        = formEmail.Trim().ToLowerInvariant();
+                user.Role         = formRole;
+                user.DepartmentId = formDeptId > 0 ? formDeptId : null;
+                user.IsActive     = formActive;
+            }
+        }
+
+        await Db.SaveChangesAsync();
+        showForm = false;
+        saving = false;
+        await LoadAsync();
+    }
+
+    private async Task ToggleActive(AppUser u)
+    {
+        u.IsActive = !u.IsActive;
+        await Db.SaveChangesAsync();
+        await LoadAsync();
+    }
+
+    private static string RoleBadge(string role) => role switch
+    {
+        UserRoles.Admin             => "bg-danger",
+        UserRoles.DepartmentManager => "bg-warning text-dark",
+        UserRoles.Approver          => "bg-info text-dark",
+        _                           => "bg-secondary"
+    };
+}

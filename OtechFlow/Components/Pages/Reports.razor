@@ -1,0 +1,257 @@
+@page "/reports"
+@attribute [Authorize(Roles = "Admin,DepartmentManager")]
+@rendermode InteractiveServer
+@inject ReportingService ReportingSvc
+@inject RequestService RequestSvc
+@inject WorkflowService WorkflowSvc
+@inject ExportService ExportSvc
+@inject IJSRuntime JS
+
+<PageTitle>Reports - OtechFlow</PageTitle>
+
+<div class="d-flex align-items-center justify-content-between mb-4">
+    <div>
+        <h4 class="mb-0">Reports</h4>
+        <p class="text-muted small mb-0">Filter and export request data.</p>
+    </div>
+    <button class="btn btn-success btn-sm" @onclick="ExportCsv" disabled="@(results.Count == 0 || exporting)">
+        @(exporting ? "Exporting..." : "Export CSV")
+    </button>
+</div>
+
+<!-- Filter Bar -->
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Date From</label>
+                <input type="date" class="form-control form-control-sm"
+                       @bind="filter.DateFrom" @bind:format="yyyy-MM-dd" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Date To</label>
+                <input type="date" class="form-control form-control-sm"
+                       @bind="filter.DateTo" @bind:format="yyyy-MM-dd" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Department</label>
+                <select class="form-select form-select-sm" @bind="deptFilter">
+                    <option value="0">All departments</option>
+                    @foreach (var d in departments)
+                    {
+                        <option value="@d.Id">@d.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Request Type</label>
+                <select class="form-select form-select-sm" @bind="typeFilter">
+                    <option value="0">All types</option>
+                    @foreach (var rt in requestTypes)
+                    {
+                        <option value="@rt.Id">@rt.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Status</label>
+                <select class="form-select form-select-sm" @bind="filter.Status">
+                    <option value="">All statuses</option>
+                    @foreach (var s in RequestStatus.All)
+                    {
+                        <option value="@s">@s</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Assigned To</label>
+                <select class="form-select form-select-sm" @bind="assignedFilter">
+                    <option value="0">Anyone</option>
+                    @foreach (var u in approvers)
+                    {
+                        <option value="@u.Id">@u.FullName</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-6 d-flex align-items-end gap-2">
+                <button class="btn btn-primary btn-sm" @onclick="RunReport" disabled="@running">
+                    @(running ? "Running..." : "Run Report")
+                </button>
+                <button class="btn btn-outline-secondary btn-sm" @onclick="ClearFilters">Clear</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Results -->
+@if (!hasRun)
+{
+    <div class="card shadow-sm text-center py-5 text-muted">
+        <div style="font-size:2rem;">&#128202;</div>
+        <p class="mt-2 mb-0">Set your filters above and click <strong>Run Report</strong>.</p>
+    </div>
+}
+else if (running)
+{
+    <div class="text-muted">Running report...</div>
+}
+else
+{
+    <div class="card shadow-sm">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center py-2">
+            <span class="small fw-semibold">@results.Count result@(results.Count == 1 ? "" : "s")</span>
+            @if (results.Any())
+            {
+                <div class="small text-muted">
+                    Avg days open: <strong>@Math.Round(results.Average(r => r.DaysOpen), 1)</strong> &nbsp;|&nbsp;
+                    Overdue: <strong class="@(results.Count(r => r.IsOverdue) > 0 ? "text-danger" : "")">
+                        @results.Count(r => r.IsOverdue)
+                    </strong>
+                </div>
+            }
+        </div>
+
+        @if (results.Count == 0)
+        {
+            <div class="card-body text-muted small">No results match the selected filters.</div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover table-sm align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Request #</th>
+                            <th>Title</th>
+                            <th>Type</th>
+                            <th>Department</th>
+                            <th>Status</th>
+                            <th>Priority</th>
+                            <th>Submitted By</th>
+                            <th>Assigned To</th>
+                            <th>Created</th>
+                            <th>Due</th>
+                            <th>Completed</th>
+                            <th class="text-center">Days Open</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in results)
+                        {
+                            <tr class="@(r.IsOverdue ? "table-warning" : "")">
+                                <td><span class="text-muted small">@r.RequestNumber</span></td>
+                                <td>
+                                    <a href="/request/@r.Id" class="text-decoration-none small fw-semibold">
+                                        @r.Title
+                                    </a>
+                                </td>
+                                <td><span class="small text-muted">@r.RequestType</span></td>
+                                <td><span class="small text-muted">@r.Department</span></td>
+                                <td><span class="badge @StatusBadge(r.CurrentStatus)">@r.CurrentStatus</span></td>
+                                <td><span class="badge @PriorityBadge(r.Priority)">@r.Priority</span></td>
+                                <td><span class="small">@r.SubmittedBy</span></td>
+                                <td><span class="small text-muted">@(string.IsNullOrEmpty(r.AssignedTo) ? "—" : r.AssignedTo)</span></td>
+                                <td><span class="small text-muted">@r.CreatedAt.ToLocalTime().ToString("MM/dd/yy")</span></td>
+                                <td>
+                                    @if (r.DueDate.HasValue)
+                                    {
+                                        <span class="small @(r.IsOverdue ? "text-danger fw-semibold" : "text-muted")">
+                                            @r.DueDate.Value.ToLocalTime().ToString("MM/dd/yy")
+                                        </span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (r.CompletedAt.HasValue)
+                                    {
+                                        <span class="small text-success">
+                                            @r.CompletedAt.Value.ToLocalTime().ToString("MM/dd/yy")
+                                        </span>
+                                    }
+                                </td>
+                                <td class="text-center">
+                                    <span class="small @(r.IsOverdue ? "text-danger" : "text-muted")">
+                                        @r.DaysOpen
+                                    </span>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private ReportFilter filter = new();
+    private List<ReportRow> results = [];
+    private List<Department> departments = [];
+    private List<RequestType> requestTypes = [];
+    private List<AppUser> approvers = [];
+    private int deptFilter;
+    private int typeFilter;
+    private int assignedFilter;
+    private bool running;
+    private bool hasRun;
+    private bool exporting;
+
+    protected override async Task OnInitializedAsync()
+    {
+        departments = await RequestSvc.GetActiveDepartmentsAsync();
+        requestTypes = await RequestSvc.GetActiveRequestTypesAsync();
+        approvers = await WorkflowSvc.GetApproversAsync();
+    }
+
+    private async Task RunReport()
+    {
+        filter.DepartmentId = deptFilter > 0 ? deptFilter : null;
+        filter.RequestTypeId = typeFilter > 0 ? typeFilter : null;
+        filter.AssignedToUserId = assignedFilter > 0 ? assignedFilter : null;
+
+        running = true;
+        hasRun = true;
+        results = await ReportingSvc.GetReportDataAsync(filter);
+        running = false;
+    }
+
+    private async Task ClearFilters()
+    {
+        filter = new ReportFilter();
+        deptFilter = 0;
+        typeFilter = 0;
+        assignedFilter = 0;
+        hasRun = false;
+        results = [];
+        await Task.CompletedTask;
+    }
+
+    private async Task ExportCsv()
+    {
+        exporting = true;
+        var bytes = ExportSvc.ExportReportToCsv(results);
+        var base64 = Convert.ToBase64String(bytes);
+        var filename = ExportSvc.GetReportFileName();
+        await JS.InvokeVoidAsync("otechflow.downloadFile", filename, "text/csv", base64);
+        exporting = false;
+    }
+
+    private static string StatusBadge(string status) => status switch
+    {
+        RequestStatus.Submitted    => "bg-primary",
+        RequestStatus.UnderReview  => "bg-info text-dark",
+        RequestStatus.Approved     => "bg-success",
+        RequestStatus.Rejected     => "bg-danger",
+        RequestStatus.NeedsMoreInfo => "bg-warning text-dark",
+        RequestStatus.InProgress   => "bg-primary",
+        RequestStatus.Completed    => "bg-success",
+        RequestStatus.Cancelled    => "bg-secondary",
+        _                          => "bg-secondary"
+    };
+
+    private static string PriorityBadge(string priority) => priority switch
+    {
+        RequestPriority.Urgent => "bg-danger",
+        RequestPriority.High   => "bg-warning text-dark",
+        _                      => "bg-light text-dark border"
+    };
+}

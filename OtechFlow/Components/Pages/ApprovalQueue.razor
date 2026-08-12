@@ -1,0 +1,145 @@
+@page "/approval-queue"
+@attribute [Authorize(Roles = "Admin,DepartmentManager,Approver")]
+@rendermode InteractiveServer
+@inject WorkflowService WorkflowSvc
+@inject CurrentUserService CurrentUser
+
+<PageTitle>Approval Queue - OtechFlow</PageTitle>
+
+<div class="d-flex align-items-center justify-content-between mb-3">
+    <div>
+        <h4 class="mb-0">Approval Queue</h4>
+        <p class="text-muted small mb-0">Requests waiting for your action.</p>
+    </div>
+    <span class="badge bg-primary fs-6">@requests.Count pending</span>
+</div>
+
+<div class="alert alert-info d-flex gap-2 align-items-start small mb-4">
+    <i class="bi bi-info-circle-fill flex-shrink-0 mt-1"></i>
+    <div>
+        Requests are sorted by <strong>priority</strong> (Urgent first), then by age. Click <strong>Review</strong> to open a request and take action.
+        Rows highlighted in <span class="fw-semibold text-warning-emphasis">yellow</span> are overdue. When rejecting or requesting more information, a comment is <strong>required</strong>.
+        <a href="/help" class="alert-link">View the full approver guide &rarr;</a>
+    </div>
+</div>
+
+@if (loading)
+{
+    <div class="text-muted">Loading...</div>
+}
+else if (requests.Count == 0)
+{
+    <div class="card shadow-sm text-center py-5">
+        <div style="font-size:2rem;">&#10003;</div>
+        <p class="mt-2 mb-0 text-muted">You're all caught up — no pending requests.</p>
+    </div>
+}
+else
+{
+    <div class="card shadow-sm">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th class="sort-header @ActiveClass("number")"   @onclick="@(() => SortBy("number"))">Request # <i class="bi @Icon("number")"></i></th>
+                        <th class="sort-header @ActiveClass("title")"    @onclick="@(() => SortBy("title"))">Title <i class="bi @Icon("title")"></i></th>
+                        <th class="sort-header @ActiveClass("type")"     @onclick="@(() => SortBy("type"))">Type <i class="bi @Icon("type")"></i></th>
+                        <th class="sort-header @ActiveClass("dept")"     @onclick="@(() => SortBy("dept"))">Department <i class="bi @Icon("dept")"></i></th>
+                        <th class="sort-header @ActiveClass("by")"       @onclick="@(() => SortBy("by"))">Submitted By <i class="bi @Icon("by")"></i></th>
+                        <th class="sort-header @ActiveClass("status")"   @onclick="@(() => SortBy("status"))">Status <i class="bi @Icon("status")"></i></th>
+                        <th class="sort-header @ActiveClass("priority")" @onclick="@(() => SortBy("priority"))">Priority <i class="bi @Icon("priority")"></i></th>
+                        <th class="sort-header @ActiveClass("days")"     @onclick="@(() => SortBy("days"))">Days Open <i class="bi @Icon("days")"></i></th>
+                        <th class="sort-header @ActiveClass("assigned")" @onclick="@(() => SortBy("assigned"))">Assigned To <i class="bi @Icon("assigned")"></i></th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in Sorted)
+                    {
+                        <tr class="@(r.IsOverdue ? "table-warning" : "")">
+                            <td><span class="text-muted small">@r.RequestNumber</span></td>
+                            <td><a href="/request/@r.Id" class="text-decoration-none fw-semibold">@r.Title</a></td>
+                            <td><span class="small text-muted">@r.RequestType.Name</span></td>
+                            <td><span class="small text-muted">@r.Department.Name</span></td>
+                            <td><span class="small">@r.SubmittedBy.FullName</span></td>
+                            <td><span class="badge @StatusBadge(r.CurrentStatus)">@r.CurrentStatus</span></td>
+                            <td><span class="badge @PriorityBadge(r.Priority)">@r.Priority</span></td>
+                            <td>
+                                <span class="small @(r.IsOverdue ? "text-danger fw-semibold" : "text-muted")">
+                                    @r.DaysOpen d @(r.IsOverdue ? "⚠" : "")
+                                </span>
+                            </td>
+                            <td><span class="small text-muted">@(r.AssignedTo?.FullName ?? "—")</span></td>
+                            <td><a href="/request/@r.Id" class="btn btn-sm btn-primary">Review</a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@code {
+    private List<WorkflowRequest> requests = [];
+    private bool loading = true;
+    private string sortColumn = "priority";
+    private bool sortAscending = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        requests = await WorkflowSvc.GetApprovalQueueAsync(CurrentUser.Role, CurrentUser.UserId ?? 0);
+        loading = false;
+    }
+
+    private void SortBy(string column)
+    {
+        if (sortColumn == column) sortAscending = !sortAscending;
+        else { sortColumn = column; sortAscending = true; }
+    }
+
+    private string ActiveClass(string column) => sortColumn == column ? "sort-active" : "";
+    private string Icon(string column) => sortColumn != column ? "bi-chevron-expand"
+                                        : sortAscending ? "bi-chevron-up" : "bi-chevron-down";
+
+    private IEnumerable<WorkflowRequest> Sorted => sortColumn switch
+    {
+        "number"   => Order(r => r.RequestNumber),
+        "title"    => Order(r => r.Title),
+        "type"     => Order(r => r.RequestType.Name),
+        "dept"     => Order(r => r.Department.Name),
+        "by"       => Order(r => r.SubmittedBy.FullName),
+        "status"   => Order(r => r.CurrentStatus),
+        "priority" => Order(r => PriorityOrder(r.Priority)),
+        "days"     => Order(r => r.DaysOpen),
+        "assigned" => Order(r => r.AssignedTo?.FullName ?? ""),
+        _          => requests
+    };
+
+    private IEnumerable<WorkflowRequest> Order<T>(Func<WorkflowRequest, T> key) =>
+        sortAscending ? requests.OrderBy(key) : requests.OrderByDescending(key);
+
+    private static int PriorityOrder(string p) => p switch
+    {
+        RequestPriority.Urgent => 0,
+        RequestPriority.High   => 1,
+        RequestPriority.Normal => 2,
+        _                      => 3
+    };
+
+    private static string StatusBadge(string status) => status switch
+    {
+        RequestStatus.Submitted     => "bg-primary",
+        RequestStatus.UnderReview   => "bg-info text-dark",
+        RequestStatus.NeedsMoreInfo => "bg-warning text-dark",
+        RequestStatus.Approved      => "bg-success",
+        RequestStatus.InProgress    => "bg-primary",
+        _                           => "bg-secondary"
+    };
+
+    private static string PriorityBadge(string priority) => priority switch
+    {
+        RequestPriority.Urgent => "bg-danger",
+        RequestPriority.High   => "bg-warning text-dark",
+        _                      => "bg-light text-dark border"
+    };
+}
